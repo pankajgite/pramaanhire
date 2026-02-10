@@ -20,6 +20,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDateTime;
@@ -37,6 +39,8 @@ public class ApplicationService {
     private final JobRepository jobRepository;
     private final UserRepository userRepository;
     private final FileStorageService fileStorageService;
+    private final PdfExtractionService pdfExtractionService;
+    private final AiEvaluationService aiEvaluationService;
     private final ObjectMapper objectMapper;
 
     @Value("${file.base-url}")
@@ -75,6 +79,9 @@ public class ApplicationService {
         // Store Resume
         String storedFileName = fileStorageService.storeFile(resume);
 
+        // Extract text from PDF
+        String resumeText = pdfExtractionService.extractTextFromPdf(resume);
+
         // Parse Answers
         List<ApplicationAnswerDto> answerDtos;
         try {
@@ -92,6 +99,7 @@ public class ApplicationService {
                 .candidate(candidate)
                 .resumeUrl(storedFileName)
                 .status(ApplicationStatus.SUBMITTED)
+                .isAiProcessed(false) // Initially false
                 .answers(new ArrayList<>())
                 .build();
 
@@ -112,6 +120,15 @@ public class ApplicationService {
         }
 
         Application savedApp = applicationRepository.save(application);
+
+        // Trigger Async AI Evaluation AFTER transaction commit
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                aiEvaluationService.evaluateApplication(savedApp.getId(), resumeText);
+            }
+        });
+
         return savedApp.getId();
     }
 

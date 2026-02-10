@@ -3,6 +3,7 @@ package com.pramaanhire.pramaanhire.service;
 import com.pramaanhire.pramaanhire.dto.JobQuestionDto;
 import com.pramaanhire.pramaanhire.dto.JobRequest;
 import com.pramaanhire.pramaanhire.dto.JobResponse;
+import com.pramaanhire.pramaanhire.dto.JobSummaryDto;
 import com.pramaanhire.pramaanhire.entity.Job;
 import com.pramaanhire.pramaanhire.entity.JobQuestion;
 import com.pramaanhire.pramaanhire.entity.User;
@@ -11,13 +12,14 @@ import com.pramaanhire.pramaanhire.enums.Role;
 import com.pramaanhire.pramaanhire.repository.JobRepository;
 import com.pramaanhire.pramaanhire.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -72,5 +74,20 @@ public class JobService {
                 .jobId(savedJob.getId())
                 .message("Job created successfully")
                 .build();
+    }
+
+    @Transactional(readOnly = true)
+    public Page<JobSummaryDto> getJobsByHr(Long hrId, Pageable pageable) {
+        return jobRepository.findByHrId(hrId, pageable)
+                .map(job -> JobSummaryDto.builder()
+                        .id(job.getId())
+                        .title(job.getTitle())
+                        .location(job.getLocation())
+                        .employmentType(job.getEmploymentType())
+                        .status(job.getStatus())
+                        .applicationDeadline(job.getApplicationDeadline())
+                        .createdAt(job.getCreatedAt())
+                        .questionCount(job.getQuestions().size())
+                        .build());
     }
 }

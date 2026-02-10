@@ -171,6 +171,23 @@ public class ApplicationService {
                 .build();
     }
 
+    @Transactional
+    public void withdrawApplication(Long applicationId, Long candidateId) {
+        Application application = applicationRepository.findById(applicationId)
+                .orElseThrow(() -> new RuntimeException("Application not found"));
+
+        if (!application.getCandidate().getId().equals(candidateId)) {
+            throw new AccessDeniedException("You are not authorized to modify this application");
+        }
+
+        if (application.getStatus() != ApplicationStatus.SUBMITTED) {
+            throw new RuntimeException("Application cannot be withdrawn as it is already under review or processed.");
+        }
+
+        application.setStatus(ApplicationStatus.WITHDRAWN);
+        applicationRepository.save(application);
+    }
+
     private void validateAnswers(Job job, List<ApplicationAnswerDto> answerDtos) {
         Map<Long, ApplicationAnswerDto> answerMap = answerDtos.stream()
                 .collect(Collectors.toMap(ApplicationAnswerDto::getQuestionId, Function.identity()));

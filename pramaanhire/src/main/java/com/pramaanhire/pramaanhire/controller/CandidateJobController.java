@@ -87,4 +87,19 @@ public class CandidateJobController {
         
         return ResponseEntity.ok(applicationService.getApplicationDetails(applicationId, candidateId));
     }
+
+    @PostMapping("/my-applications/{applicationId}/withdraw")
+    @PreAuthorize("hasRole('CANDIDATE')")
+    @Operation(summary = "Withdraw a submitted application (only if status is SUBMITTED)")
+    public ResponseEntity<?> withdrawApplication(
+            @RequestHeader("Authorization") String token,
+            @PathVariable Long applicationId) {
+        
+        String jwt = token.substring(7);
+        Long candidateId = jwtUtil.extractClaim(jwt, claims -> claims.get("userId", Long.class));
+        
+        applicationService.withdrawApplication(applicationId, candidateId);
+        
+        return ResponseEntity.ok(Map.of("message", "Application withdrawn successfully"));
+    }
 }

@@ -1,0 +1,76 @@
+package com.pramaanhire.pramaanhire.service;
+
+import com.pramaanhire.pramaanhire.dto.JobQuestionDto;
+import com.pramaanhire.pramaanhire.dto.JobRequest;
+import com.pramaanhire.pramaanhire.dto.JobResponse;
+import com.pramaanhire.pramaanhire.entity.Job;
+import com.pramaanhire.pramaanhire.entity.JobQuestion;
+import com.pramaanhire.pramaanhire.entity.User;
+import com.pramaanhire.pramaanhire.enums.JobStatus;
+import com.pramaanhire.pramaanhire.enums.Role;
+import com.pramaanhire.pramaanhire.repository.JobRepository;
+import com.pramaanhire.pramaanhire.repository.UserRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+
+@Service
+@RequiredArgsConstructor
+public class JobService {
+
+    private final JobRepository jobRepository;
+    private final UserRepository userRepository;
+
+    @Transactional
+    public JobResponse createJob(JobRequest request, Long hrId) {
+        User hr = userRepository.findById(hrId)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+
+        if (hr.getRole() != Role.HR) {
+            throw new AccessDeniedException("Only HR can create jobs");
+        }
+
+        if (request.getStatus() == JobStatus.OPEN && request.getApplicationDeadline() != null) {
+            if (request.getApplicationDeadline().isBefore(LocalDateTime.now())) {
+                throw new IllegalArgumentException("Application deadline must be in the future for OPEN jobs");
+            }
+        }
+
+        Job job = Job.builder()
+                .hr(hr)
+                .title(request.getTitle())
+                .description(request.getDescription())
+                .location(request.getLocation())
+                .employmentType(request.getEmploymentType())
+                .status(request.getStatus())
+                .applicationDeadline(request.getApplicationDeadline())
+                .isActive(true)
+                .questions(new ArrayList<>())
+                .build();
+
+        if (request.getQuestions() != null) {
+            for (JobQuestionDto qDto : request.getQuestions()) {
+                JobQuestion question = JobQuestion.builder()
+                        .job(job)
+                        .questionText(qDto.getQuestionText())
+                        .isMandatory(qDto.getIsMandatory())
+                        .maxLength(qDto.getMaxLength())
+                        .displayOrder(qDto.getDisplayOrder())
+                        .build();
+                job.getQuestions().add(question);
+            }
+        }
+
+        Job savedJob = jobRepository.save(job);
+
+        return JobResponse.builder()
+                .jobId(savedJob.getId())
+                .message("Job created successfully")
+                .build();
+    }
+}

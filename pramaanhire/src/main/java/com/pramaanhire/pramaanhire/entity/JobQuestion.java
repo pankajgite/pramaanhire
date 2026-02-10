@@ -36,6 +36,9 @@ public class JobQuestion {
 
     private Integer maxLength;
 
+    @Column(nullable = false)
+    private Integer displayOrder;
+
     @CreationTimestamp
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;

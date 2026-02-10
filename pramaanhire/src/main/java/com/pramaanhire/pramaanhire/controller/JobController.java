@@ -1,5 +1,6 @@
 package com.pramaanhire.pramaanhire.controller;
 
+import com.pramaanhire.pramaanhire.dto.JobDetailDto;
 import com.pramaanhire.pramaanhire.dto.JobRequest;
 import com.pramaanhire.pramaanhire.dto.JobResponse;
 import com.pramaanhire.pramaanhire.dto.JobSummaryDto;
@@ -52,5 +53,18 @@ public class JobController {
         Long userId = jwtUtil.extractClaim(jwt, claims -> claims.get("userId", Long.class));
         
         return ResponseEntity.ok(jobService.getJobsByHr(userId, pageable));
+    }
+
+    @GetMapping("/{jobId}")
+    @PreAuthorize("hasRole('HR')")
+    @Operation(summary = "Get full details of a specific job (HR only)")
+    public ResponseEntity<JobDetailDto> getJobDetails(
+            @RequestHeader("Authorization") String token,
+            @PathVariable Long jobId) {
+        
+        String jwt = token.substring(7);
+        Long userId = jwtUtil.extractClaim(jwt, claims -> claims.get("userId", Long.class));
+        
+        return ResponseEntity.ok(jobService.getJobDetails(jobId, userId));
     }
 }

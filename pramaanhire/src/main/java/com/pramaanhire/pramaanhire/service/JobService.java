@@ -1,9 +1,6 @@
 package com.pramaanhire.pramaanhire.service;
 
-import com.pramaanhire.pramaanhire.dto.JobQuestionDto;
-import com.pramaanhire.pramaanhire.dto.JobRequest;
-import com.pramaanhire.pramaanhire.dto.JobResponse;
-import com.pramaanhire.pramaanhire.dto.JobSummaryDto;
+import com.pramaanhire.pramaanhire.dto.*;
 import com.pramaanhire.pramaanhire.entity.Job;
 import com.pramaanhire.pramaanhire.entity.JobQuestion;
 import com.pramaanhire.pramaanhire.entity.User;
@@ -20,6 +17,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -89,5 +88,35 @@ public class JobService {
                         .createdAt(job.getCreatedAt())
                         .questionCount(job.getQuestions().size())
                         .build());
+    }
+
+    @Transactional(readOnly = true)
+    public JobDetailDto getJobDetails(Long jobId, Long hrId) {
+        Job job = jobRepository.findById(jobId)
+                .orElseThrow(() -> new RuntimeException("Job not found"));
+
+        if (!job.getHr().getId().equals(hrId)) {
+            throw new AccessDeniedException("You are not authorized to view this job");
+        }
+
+        return JobDetailDto.builder()
+                .id(job.getId())
+                .title(job.getTitle())
+                .description(job.getDescription())
+                .location(job.getLocation())
+                .employmentType(job.getEmploymentType())
+                .status(job.getStatus())
+                .applicationDeadline(job.getApplicationDeadline())
+                .createdAt(job.getCreatedAt())
+                .questions(job.getQuestions().stream()
+                        .sorted(Comparator.comparingInt(JobQuestion::getDisplayOrder))
+                        .map(q -> JobQuestionDto.builder()
+                                .questionText(q.getQuestionText())
+                                .isMandatory(q.isMandatory())
+                                .maxLength(q.getMaxLength())
+                                .displayOrder(q.getDisplayOrder())
+                                .build())
+                        .collect(Collectors.toList()))
+                .build();
     }
 }

@@ -1,19 +1,13 @@
 package com.pramaanhire.pramaanhire.repository;
 
 import com.pramaanhire.pramaanhire.entity.Application;
-import com.pramaanhire.pramaanhire.enums.ApplicationStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
 
-import java.util.List;
-import java.util.Optional;
-
+@Repository
 public interface ApplicationRepository extends JpaRepository<Application, Long> {
-    Optional<Application> findByJob_IdAndCandidate_Id(Long jobId, Long candidateId);
-
-    List<Application> findByCandidate_Id(Long candidateId);
-
-    List<Application> findByJob_Id(Long jobId);
-
-    List<Application> findByStatus(ApplicationStatus status);
-
+    boolean existsByJobIdAndCandidateId(Long jobId, Long candidateId);
+    Page<Application> findByCandidateId(Long candidateId, Pageable pageable);
 }

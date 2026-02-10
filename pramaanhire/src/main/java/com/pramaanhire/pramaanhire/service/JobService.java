@@ -99,6 +99,26 @@ public class JobService {
             throw new AccessDeniedException("You are not authorized to view this job");
         }
 
+        return mapToJobDetailDto(job);
+    }
+
+    @Transactional(readOnly = true)
+    public JobDetailDto getJobDetailsForCandidate(Long jobId) {
+        Job job = jobRepository.findById(jobId)
+                .orElseThrow(() -> new RuntimeException("Job not found"));
+
+        // Validation for Candidate: Job must be OPEN, Active, and not expired
+        if (job.getStatus() != JobStatus.OPEN || !job.isActive()) {
+            throw new RuntimeException("This job is no longer accepting applications");
+        }
+        if (job.getApplicationDeadline() != null && job.getApplicationDeadline().isBefore(LocalDateTime.now())) {
+            throw new RuntimeException("The application deadline for this job has passed");
+        }
+
+        return mapToJobDetailDto(job);
+    }
+
+    private JobDetailDto mapToJobDetailDto(Job job) {
         return JobDetailDto.builder()
                 .id(job.getId())
                 .title(job.getTitle())

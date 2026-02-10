@@ -1,5 +1,6 @@
 package com.pramaanhire.pramaanhire.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.pramaanhire.pramaanhire.enums.EmploymentType;
 import com.pramaanhire.pramaanhire.enums.JobStatus;
 import lombok.AllArgsConstructor;
@@ -14,6 +15,7 @@ import java.util.List;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
+@JsonInclude(JsonInclude.Include.NON_NULL)
 public class JobDetailDto {
     private Long id;
     private String title;

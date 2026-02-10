@@ -30,6 +30,8 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(
                     "/api/auth/**",
+                    "/api/jobs/**",
+                    "/api/files/**", // Permit file download endpoint
                     "/v3/api-docs/**",
                     "/swagger-ui/**",
                     "/swagger-ui.html"

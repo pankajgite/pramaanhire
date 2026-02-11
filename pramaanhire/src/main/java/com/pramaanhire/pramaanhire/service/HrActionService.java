@@ -112,6 +112,18 @@ public class HrActionService {
         ApplicationStatus currentStatus = application.getStatus();
         ApplicationStatus newStatus = request.getStatus();
 
+        // Idempotency Check: If status is same, do nothing
+        if (currentStatus == newStatus) {
+            // We can optionally update notes if they changed, but let's assume status update implies status change intent.
+            // If only notes are being updated, we should allow it but NOT send email.
+            
+            if (request.getHrNotes() != null && !request.getHrNotes().trim().isEmpty()) {
+                application.setHrNotes(request.getHrNotes());
+                applicationRepository.save(application);
+            }
+            return; // Exit early, no email trigger
+        }
+
         // Validate Transitions
         validateStatusTransition(currentStatus, newStatus);
 
@@ -123,14 +135,22 @@ public class HrActionService {
 
         applicationRepository.save(application);
 
-        // Trigger Email if Rejected
-        if (newStatus == ApplicationStatus.REJECTED) {
+        // Trigger Emails based on Status Change
+        String candidateEmail = application.getCandidate().getEmail();
+        String candidateName = application.getCandidate().getFullName();
+        String jobTitle = application.getJob().getTitle();
+
+        if (newStatus == ApplicationStatus.SHORTLISTED) {
+            emailService.sendShortlistedEmail(candidateEmail, candidateName, jobTitle);
+        } else if (newStatus == ApplicationStatus.HIRED) {
+            emailService.sendHiredEmail(candidateEmail, candidateName, jobTitle);
+        } else if (newStatus == ApplicationStatus.REJECTED) {
             // Prepare DTO to avoid LazyInitializationException in Async thread
             AiEvaluation eval = application.getAiEvaluation();
             RejectionEmailDto emailDto = RejectionEmailDto.builder()
-                    .candidateEmail(application.getCandidate().getEmail())
-                    .candidateName(application.getCandidate().getFullName())
-                    .jobTitle(application.getJob().getTitle())
+                    .candidateEmail(candidateEmail)
+                    .candidateName(candidateName)
+                    .jobTitle(jobTitle)
                     .strengths(eval != null ? eval.getStrengths() : null)
                     .weaknesses(eval != null ? eval.getWeaknesses() : null)
                     .improvementTips(eval != null ? eval.getImprovementTips() : null)

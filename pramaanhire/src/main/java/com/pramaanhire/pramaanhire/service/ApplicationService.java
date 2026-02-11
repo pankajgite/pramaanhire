@@ -44,6 +44,7 @@ public class ApplicationService {
     private final FileStorageService fileStorageService;
     private final PdfExtractionService pdfExtractionService;
     private final AiEvaluationService aiEvaluationService;
+    private final EmailService emailService;
     private final ObjectMapper objectMapper;
 
     @Value("${file.base-url}")
@@ -129,6 +130,8 @@ public class ApplicationService {
             @Override
             public void afterCommit() {
                 aiEvaluationService.evaluateApplication(savedApp.getId(), resumeText);
+                // Send Submission Confirmation Email
+                emailService.sendSubmissionEmail(candidate.getEmail(), candidate.getFullName(), job.getTitle());
             }
         });
 
@@ -193,23 +196,11 @@ public class ApplicationService {
 
     @Transactional(readOnly = true)
     public CandidateDashboardDto getCandidateDashboard(Long candidateId) {
-        // Fetch all applications for stats (we could optimize this with a custom query, but this is fine for now)
-        // Actually, let's use a page request to get the recent ones efficiently
         Page<Application> recentAppsPage = applicationRepository.findByCandidateId(
                 candidateId, 
                 PageRequest.of(0, 5, Sort.by(Sort.Direction.DESC, "submittedAt"))
         );
 
-        // We need a way to get counts by status. 
-        // Ideally, we'd add a repository method: List<Object[]> countByStatus(Long candidateId);
-        // For now, let's fetch all (assuming a candidate won't have thousands) or just use the page.
-        // To be correct, let's add the repo method.
-        
-        // Since I can't edit the repo in this same step easily without context switching, 
-        // I'll implement a simple version that might be slightly inefficient if they have 100+ apps, 
-        // but perfect for MVP.
-        
-        // Wait, I can just fetch all for the stats.
         List<Application> allApps = applicationRepository.findByCandidateId(candidateId, Pageable.unpaged()).getContent();
         
         Map<String, Long> statusBreakdown = allApps.stream()

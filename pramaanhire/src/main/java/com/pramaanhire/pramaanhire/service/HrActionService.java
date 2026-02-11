@@ -11,11 +11,13 @@ import com.pramaanhire.pramaanhire.entity.Job;
 import com.pramaanhire.pramaanhire.enums.ApplicationStatus;
 import com.pramaanhire.pramaanhire.repository.ApplicationRepository;
 import com.pramaanhire.pramaanhire.repository.JobRepository;
+import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,7 +40,7 @@ public class HrActionService {
     private String fileBaseUrl;
 
     @Transactional(readOnly = true)
-    public Page<HrApplicationSummaryDto> getApplicationsForJob(Long jobId, Long hrId, Pageable pageable) {
+    public Page<HrApplicationSummaryDto> getApplicationsForJob(Long jobId, Long hrId, String status, String search, Pageable pageable) {
         Job job = jobRepository.findById(jobId)
                 .orElseThrow(() -> new RuntimeException("Job not found"));
 
@@ -46,7 +48,33 @@ public class HrActionService {
             throw new AccessDeniedException("You are not authorized to view applications for this job");
         }
 
-        return applicationRepository.findByJobId(jobId, pageable)
+        Specification<Application> spec = (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            
+            // Filter by Job ID
+            predicates.add(cb.equal(root.get("job").get("id"), jobId));
+
+            // Filter by Status
+            if (status != null && !status.isEmpty()) {
+                try {
+                    predicates.add(cb.equal(root.get("status"), ApplicationStatus.valueOf(status)));
+                } catch (IllegalArgumentException e) {
+                    // Ignore invalid status
+                }
+            }
+
+            // Search by Name or Email
+            if (search != null && !search.isEmpty()) {
+                String likePattern = "%" + search.toLowerCase() + "%";
+                Predicate nameMatch = cb.like(cb.lower(root.get("candidate").get("fullName")), likePattern);
+                Predicate emailMatch = cb.like(cb.lower(root.get("candidate").get("email")), likePattern);
+                predicates.add(cb.or(nameMatch, emailMatch));
+            }
+
+            return cb.and(predicates.toArray(new Predicate[0]));
+        };
+
+        return applicationRepository.findAll(spec, pageable)
                 .map(app -> HrApplicationSummaryDto.builder()
                         .applicationId(app.getId())
                         .candidateName(app.getCandidate().getFullName())
@@ -158,18 +186,19 @@ public class HrActionService {
             throw new RuntimeException("No eligible applications found to process.");
         }
 
+        // Validation: Ensure we have enough candidates to shortlist
+        if (eligibleApps.size() < topN) {
+            throw new RuntimeException("Cannot shortlist Top " + topN + ". Only " + eligibleApps.size() + " eligible candidates available.");
+        }
+
         int processedCount = 0;
         for (Application app : eligibleApps) {
             if (processedCount < topN) {
                 // Top N -> Move to UNDER_REVIEW (Consideration)
-                // Only update if not already UNDER_REVIEW to avoid redundant updates
                 if (app.getStatus() != ApplicationStatus.UNDER_REVIEW) {
                     app.setStatus(ApplicationStatus.UNDER_REVIEW);
                     app.setHrNotes("Auto-selected for review based on Top " + topN + " AI Score");
                     applicationRepository.save(app);
-                    // Note: We typically DON'T send an email for UNDER_REVIEW as per your previous instruction
-                    // But if you want to notify them, we can. 
-                    // Your rule: "UNDER_REVIEW -> No Email". So we do nothing here email-wise.
                 }
             } else {
                 // Others -> REJECTED

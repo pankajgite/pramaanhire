@@ -22,4 +22,5 @@ public class JobSummaryDto {
     private LocalDateTime applicationDeadline;
     private LocalDateTime createdAt;
     private int questionCount;
+    private long applicationCount;
 }

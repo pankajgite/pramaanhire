@@ -93,7 +93,7 @@ const MyJobs = () => {
                                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                                         <div className="flex items-center">
                                             <UserGroupIcon className="h-4 w-4 mr-1 text-gray-400" />
-                                            {job.questionCount} Questions (Apps count not in summary DTO yet)
+                                            {job.applicationCount} Applicants
                                         </div>
                                     </td>
                                     <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-3">

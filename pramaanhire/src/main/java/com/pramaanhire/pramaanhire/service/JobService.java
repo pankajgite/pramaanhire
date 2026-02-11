@@ -102,7 +102,7 @@ public class JobService {
             List<JobQuestionDto> existingQuestions = job.getQuestions().stream()
                     .sorted(Comparator.comparingInt(JobQuestion::getDisplayOrder))
                     .map(q -> JobQuestionDto.builder()
-                            .id(q.getId()) // Include ID for comparison
+                            .id(q.getId())
                             .questionText(q.getQuestionText())
                             .isMandatory(q.isMandatory())
                             .maxLength(q.getMaxLength())
@@ -113,14 +113,9 @@ public class JobService {
             List<JobQuestionDto> newQuestions = request.getQuestions() != null ? request.getQuestions() : new ArrayList<>();
             newQuestions.sort(Comparator.comparingInt(JobQuestionDto::getDisplayOrder));
 
-            // Note: The incoming request might not have IDs for new questions, so equals() might fail if we rely on ID.
-            // But for "Locked" state, we expect the exact same structure.
-            // To be safe, we should compare content, ignoring ID if it's null in request.
-            // However, since we block updates anyway, let's just keep the logic simple.
-            // If the user sends back the exact same questions (without IDs), it might fail equality check.
-            // Ideally, the frontend should send back the IDs if they exist.
-            
-            // For now, let's assume if they try to change questions, it will fail.
+            if (!existingQuestions.equals(newQuestions)) {
+                throw new RuntimeException("Cannot update Screening Questions because applications have already been received.");
+            }
             
         } else {
             // UNLOCKED: Can update Location and Questions
@@ -176,6 +171,7 @@ public class JobService {
                         .applicationDeadline(job.getApplicationDeadline())
                         .createdAt(job.getCreatedAt())
                         .questionCount(job.getQuestions().size())
+                        .applicationCount(applicationRepository.countByJobId(job.getId())) // Populate application count
                         .build());
     }
 
@@ -220,7 +216,7 @@ public class JobService {
                 .questions(job.getQuestions().stream()
                         .sorted(Comparator.comparingInt(JobQuestion::getDisplayOrder))
                         .map(q -> JobQuestionDto.builder()
-                                .id(q.getId()) // Map the Question ID here
+                                .id(q.getId())
                                 .questionText(q.getQuestionText())
                                 .isMandatory(q.isMandatory())
                                 .maxLength(q.getMaxLength())

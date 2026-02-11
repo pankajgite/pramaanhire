@@ -113,7 +113,7 @@ sequenceDiagram
 
 ## 📚 Documentation
 
-For detailed technical documentation, API endpoints, and setup instructions, please refer to the **[Project Summary](./PROJECT_SUMMARY.md)**.
+For detailed technical documentation, API endpoints, and setup instructions, please refer to the **[Project Summary](./pramaanhire/PROJECT_SUMMARY.md)**.
 
 ---
 

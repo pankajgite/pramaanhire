@@ -109,6 +109,11 @@ public class ApplicationService {
 
         // Save Answers
         for (ApplicationAnswerDto ansDto : answerDtos) {
+            // Skip empty answers (unless mandatory, which is caught by validateAnswers)
+            if (ansDto.getAnswerText() == null || ansDto.getAnswerText().trim().isEmpty()) {
+                continue;
+            }
+
             JobQuestion question = job.getQuestions().stream()
                     .filter(q -> q.getId().equals(ansDto.getQuestionId()))
                     .findFirst()

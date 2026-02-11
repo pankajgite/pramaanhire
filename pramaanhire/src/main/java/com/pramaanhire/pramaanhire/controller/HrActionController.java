@@ -4,6 +4,7 @@ import com.pramaanhire.pramaanhire.dto.AllowedActionsDto;
 import com.pramaanhire.pramaanhire.dto.HrApplicationDetailDto;
 import com.pramaanhire.pramaanhire.dto.HrApplicationSummaryDto;
 import com.pramaanhire.pramaanhire.dto.UpdateStatusRequest;
+import com.pramaanhire.pramaanhire.service.ExcelExportService;
 import com.pramaanhire.pramaanhire.service.HrActionService;
 import com.pramaanhire.pramaanhire.util.JwtUtil;
 import io.swagger.v3.oas.annotations.Operation;
@@ -11,10 +12,14 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -26,9 +31,11 @@ import java.util.Map;
 @RequiredArgsConstructor
 @Tag(name = "HR Application Management", description = "Endpoints for HR to review applications")
 @SecurityRequirement(name = "bearerAuth")
+@Slf4j
 public class HrActionController {
 
     private final HrActionService hrActionService;
+    private final ExcelExportService excelExportService;
     private final JwtUtil jwtUtil;
 
     @GetMapping("/jobs/{jobId}/applications")
@@ -43,6 +50,34 @@ public class HrActionController {
         Long hrId = jwtUtil.extractClaim(jwt, claims -> claims.get("userId", Long.class));
         
         return ResponseEntity.ok(hrActionService.getApplicationsForJob(jobId, hrId, pageable));
+    }
+
+    @GetMapping("/jobs/{jobId}/applications/export")
+    @PreAuthorize("hasRole('HR')")
+    @Operation(summary = "Export all applications for a job to Excel")
+    public ResponseEntity<byte[]> exportApplications(
+            @RequestHeader("Authorization") String token,
+            @PathVariable Long jobId) {
+        
+        log.info("Received request to export applications for Job ID: {}", jobId);
+        
+        String jwt = token.substring(7);
+        Long hrId = jwtUtil.extractClaim(jwt, claims -> claims.get("userId", Long.class));
+        
+        byte[] excelData = excelExportService.exportApplicationsToExcel(jobId, hrId);
+        
+        ContentDisposition contentDisposition = ContentDisposition.builder("attachment")
+                .filename("applications_job_" + jobId + ".xlsx")
+                .build();
+
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentDisposition(contentDisposition);
+        headers.setContentLength(excelData.length); // Explicitly set content length
+        
+        return ResponseEntity.ok()
+                .headers(headers)
+                .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                .body(excelData);
     }
 
     @GetMapping("/applications/{applicationId}")
@@ -80,7 +115,7 @@ public class HrActionController {
     public ResponseEntity<AllowedActionsDto> getAllowedActions(
             @RequestHeader("Authorization") String token,
             @PathVariable Long applicationId) {
-
+        
         String jwt = token.substring(7);
         Long hrId = jwtUtil.extractClaim(jwt, claims -> claims.get("userId", Long.class));
 

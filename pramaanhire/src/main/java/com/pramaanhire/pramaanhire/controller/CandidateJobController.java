@@ -2,6 +2,7 @@ package com.pramaanhire.pramaanhire.controller;
 
 import com.pramaanhire.pramaanhire.dto.ApplicationDetailDto;
 import com.pramaanhire.pramaanhire.dto.ApplicationSummaryDto;
+import com.pramaanhire.pramaanhire.dto.CandidateDashboardDto;
 import com.pramaanhire.pramaanhire.dto.JobDetailDto;
 import com.pramaanhire.pramaanhire.service.ApplicationService;
 import com.pramaanhire.pramaanhire.service.JobService;
@@ -86,5 +87,32 @@ public class CandidateJobController {
         Long candidateId = jwtUtil.extractClaim(jwt, claims -> claims.get("userId", Long.class));
         
         return ResponseEntity.ok(applicationService.getApplicationDetails(applicationId, candidateId));
+    }
+
+    @PostMapping("/my-applications/{applicationId}/withdraw")
+    @PreAuthorize("hasRole('CANDIDATE')")
+    @Operation(summary = "Withdraw a submitted application (only if status is SUBMITTED)")
+    public ResponseEntity<?> withdrawApplication(
+            @RequestHeader("Authorization") String token,
+            @PathVariable Long applicationId) {
+        
+        String jwt = token.substring(7);
+        Long candidateId = jwtUtil.extractClaim(jwt, claims -> claims.get("userId", Long.class));
+        
+        applicationService.withdrawApplication(applicationId, candidateId);
+        
+        return ResponseEntity.ok(Map.of("message", "Application withdrawn successfully"));
+    }
+
+    @GetMapping("/dashboard")
+    @PreAuthorize("hasRole('CANDIDATE')")
+    @Operation(summary = "Get candidate dashboard stats and recent activity")
+    public ResponseEntity<CandidateDashboardDto> getDashboard(
+            @RequestHeader("Authorization") String token) {
+        
+        String jwt = token.substring(7);
+        Long candidateId = jwtUtil.extractClaim(jwt, claims -> claims.get("userId", Long.class));
+        
+        return ResponseEntity.ok(applicationService.getCandidateDashboard(candidateId));
     }
 }

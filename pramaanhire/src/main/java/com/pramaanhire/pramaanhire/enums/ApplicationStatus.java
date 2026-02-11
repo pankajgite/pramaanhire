@@ -5,5 +5,6 @@ public enum ApplicationStatus {
     UNDER_REVIEW,
     REJECTED,
     SHORTLISTED,
-    HIRED
+    HIRED,
+    WITHDRAWN
 }

@@ -66,6 +66,10 @@ public class Application {
     @Column(columnDefinition = "TEXT")
     private String hrNotes;
 
+    @Builder.Default
+    @Column(nullable = false)
+    private boolean isAiProcessed = false;
+
     @CreationTimestamp
     @Column(nullable = false, updatable = false)
     private LocalDateTime submittedAt;

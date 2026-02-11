@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.pramaanhire.pramaanhire.dto.ApplicationAnswerDto;
 import com.pramaanhire.pramaanhire.dto.ApplicationDetailDto;
 import com.pramaanhire.pramaanhire.dto.ApplicationSummaryDto;
+import com.pramaanhire.pramaanhire.dto.CandidateDashboardDto;
 import com.pramaanhire.pramaanhire.entity.*;
 import com.pramaanhire.pramaanhire.enums.ApplicationStatus;
 import com.pramaanhire.pramaanhire.enums.JobStatus;
@@ -16,10 +17,14 @@ import com.pramaanhire.pramaanhire.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDateTime;
@@ -37,6 +42,9 @@ public class ApplicationService {
     private final JobRepository jobRepository;
     private final UserRepository userRepository;
     private final FileStorageService fileStorageService;
+    private final PdfExtractionService pdfExtractionService;
+    private final AiEvaluationService aiEvaluationService;
+    private final EmailService emailService;
     private final ObjectMapper objectMapper;
 
     @Value("${file.base-url}")
@@ -75,6 +83,9 @@ public class ApplicationService {
         // Store Resume
         String storedFileName = fileStorageService.storeFile(resume);
 
+        // Extract text from PDF
+        String resumeText = pdfExtractionService.extractTextFromPdf(resume);
+
         // Parse Answers
         List<ApplicationAnswerDto> answerDtos;
         try {
@@ -92,6 +103,7 @@ public class ApplicationService {
                 .candidate(candidate)
                 .resumeUrl(storedFileName)
                 .status(ApplicationStatus.SUBMITTED)
+                .isAiProcessed(false) // Initially false
                 .answers(new ArrayList<>())
                 .build();
 
@@ -112,6 +124,17 @@ public class ApplicationService {
         }
 
         Application savedApp = applicationRepository.save(application);
+
+        // Trigger Async AI Evaluation AFTER transaction commit
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                aiEvaluationService.evaluateApplication(savedApp.getId(), resumeText);
+                // Send Submission Confirmation Email
+                emailService.sendSubmissionEmail(candidate.getEmail(), candidate.getFullName(), job.getTitle());
+            }
+        });
+
         return savedApp.getId();
     }
 
@@ -151,6 +174,53 @@ public class ApplicationService {
                                 .answerText(ans.getAnswerText())
                                 .build())
                         .collect(Collectors.toList()))
+                .build();
+    }
+
+    @Transactional
+    public void withdrawApplication(Long applicationId, Long candidateId) {
+        Application application = applicationRepository.findById(applicationId)
+                .orElseThrow(() -> new RuntimeException("Application not found"));
+
+        if (!application.getCandidate().getId().equals(candidateId)) {
+            throw new AccessDeniedException("You are not authorized to modify this application");
+        }
+
+        if (application.getStatus() != ApplicationStatus.SUBMITTED) {
+            throw new RuntimeException("Application cannot be withdrawn as it is already under review or processed.");
+        }
+
+        application.setStatus(ApplicationStatus.WITHDRAWN);
+        applicationRepository.save(application);
+    }
+
+    @Transactional(readOnly = true)
+    public CandidateDashboardDto getCandidateDashboard(Long candidateId) {
+        Page<Application> recentAppsPage = applicationRepository.findByCandidateId(
+                candidateId, 
+                PageRequest.of(0, 5, Sort.by(Sort.Direction.DESC, "submittedAt"))
+        );
+
+        List<Application> allApps = applicationRepository.findByCandidateId(candidateId, Pageable.unpaged()).getContent();
+        
+        Map<String, Long> statusBreakdown = allApps.stream()
+                .collect(Collectors.groupingBy(app -> app.getStatus().name(), Collectors.counting()));
+
+        List<ApplicationSummaryDto> recentApps = recentAppsPage.getContent().stream()
+                .map(app -> ApplicationSummaryDto.builder()
+                        .applicationId(app.getId())
+                        .jobId(app.getJob().getId())
+                        .jobTitle(app.getJob().getTitle())
+                        .location(app.getJob().getLocation())
+                        .status(app.getStatus())
+                        .submittedAt(app.getSubmittedAt())
+                        .build())
+                .collect(Collectors.toList());
+
+        return CandidateDashboardDto.builder()
+                .totalApplications(allApps.size())
+                .statusBreakdown(statusBreakdown)
+                .recentApplications(recentApps)
                 .build();
     }
 

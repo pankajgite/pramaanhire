@@ -5,6 +5,26 @@ PramaanHire is an **Evidence-Based AI-Powered Hiring Platform** designed to stre
 
 ---
 
+## 🌟 Key Differentiators
+- **AI-Assisted Bulk Shortlisting**: Automatically ranks and shortlists top candidates while filtering out others.
+- **Automated Constructive Feedback**: Rejected candidates receive personalized AI feedback (Strengths, Weaknesses, Tips) to help them improve.
+- **Resume-to-JD Alignment Scoring**: AI evaluates how well a resume matches the specific job description.
+- **Fairness Protection**: Critical job details (Location, Questions) are locked once applications are received to ensure a level playing field.
+- **Async AI Processing**: Heavy AI tasks run in the background with a robust retry mechanism for reliability.
+- **Idempotent Email Triggering**: Prevents duplicate notifications even if HR clicks buttons multiple times.
+
+---
+
+## 🏗️ Architecture Overview
+The system follows a clean **Layered Architecture**:
+`Controller` → `Service` → `Repository` → `Database`
+
+- **Async Processing**: AI evaluation is triggered via `TransactionSynchronizationManager` only *after* the database transaction commits, ensuring data consistency.
+- **Event-Driven Emails**: Notifications are decoupled from core logic and triggered based on status transitions.
+- **Abstracted Storage**: File storage logic is isolated in a service, making it easy to swap local storage for Cloud (S3) in the future.
+
+---
+
 ## 🛠️ Tech Stack & Dependencies
 - **Framework**: Spring Boot 3.3.2 (Java 17)
 - **Frontend**: React + Vite + Tailwind CSS (v3) + Recharts + Framer Motion
@@ -19,16 +39,13 @@ PramaanHire is an **Evidence-Based AI-Powered Hiring Platform** designed to stre
 
 ---
 
-## 🔑 1. Authentication & Security
-- **JWT-Based Auth**: Stateless authentication using Bearer tokens (5-minute expiration).
-- **Role-Based Access Control (RBAC)**:
-  - `HR`: Can create jobs, view applications, shortlist/reject candidates.
-  - `CANDIDATE`: Can search jobs, apply, view dashboard, withdraw applications.
-- **Security Config**:
-  - **Public**: Auth, Swagger, Job Discovery, File Downloads (`/api/files/**`).
-  - **Protected**: All other endpoints require valid JWT.
-  - **CORS**: Configured to allow requests from `http://localhost:5173`.
-- **Global Exception Handling**: Returns structured JSON errors (401, 403, 409, 400).
+## 🔐 Security Highlights
+- **JWT Expiration Handling**: Tokens expire in 5 minutes; frontend handles 401 errors gracefully.
+- **Role-Based Access Control (RBAC)**: Strict `@PreAuthorize` checks for HR vs Candidate endpoints.
+- **Ownership Validation**: HR can only view/edit jobs and applications they created.
+- **CORS Configuration**: Securely allows requests only from the frontend origin.
+- **MIME Validation**: Ensures only PDF files are uploaded.
+- **Input Validation**: Strict validation for screening answers and job details.
 
 ---
 
@@ -131,10 +148,13 @@ Powered by `JavaMailSender` (SMTP).
 
 ---
 
-## 📂 7. File Storage System
-- **Storage Location**: `D:/uploads`
-- **Naming**: UUID-based filenames.
-- **Access**: Public endpoint (`/api/files/{filename}`) with correct MIME types.
+## 🚀 Future Improvements
+- **Cloud File Storage**: Migrate from local disk to AWS S3 or Google Cloud Storage.
+- **Docker Containerization**: Dockerize the app for easy deployment.
+- **CI/CD Pipeline**: Automate testing and deployment via GitHub Actions.
+- **AI Bias Monitoring**: Implement checks to ensure AI fairness across demographics.
+- **Interview Scheduling**: Integrate Calendly or internal scheduler.
+- **In-App Notifications**: Real-time bell notifications using WebSockets.
 
 ---
 

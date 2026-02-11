@@ -1,484 +1,134 @@
-# 📘 PramaanHire
+# 📘 PramaanHire - Evidence-Based AI Hiring Platform
 
-## Evidence-Based AI-Powered Hiring Platform
+> **"Not just faster rejection. Better decisions, backed by evidence."**
 
-**(Functional + Technical Reference Document)**
-
----
-
-# 1️⃣ SYSTEM PURPOSE & SCOPE
-
-## Purpose
-
-PramaanHire is an AI-assisted hiring platform that augments traditional ATS systems by introducing:
-
-* Evidence-based candidate evaluation
-* Explainable AI-assisted screening
-* Ethical, delayed candidate feedback
-* Human-in-the-loop decision making
-
-The system **does not automate hiring decisions**.
-It **supports HR** by organizing, scoring, and explaining candidate data.
+PramaanHire is an AI-powered recruitment platform that transforms the traditional ATS (Applicant Tracking System) by introducing **explainable AI evaluation**, **fairness controls**, and **constructive feedback loops**.
 
 ---
 
-## Scope Definition
+## 🌟 Why PramaanHire?
 
-### In Scope
+Traditional hiring is broken:
+- **HR** is overwhelmed by resume spam.
+- **Candidates** are ghosted or rejected without knowing why.
+- **AI Tools** are often "black boxes" that introduce bias.
 
-* Job posting
-* Screening questions
-* Resume submission
-* AI-based evaluation
-* HR-driven accept/reject
-* AI-powered rejection feedback
-
-### Out of Scope
-
-* Auto-selection / auto-rejection
-* Interview scheduling
-* Full UI dashboards
-* Resume parsing pipelines
-* Learning content delivery
+**PramaanHire solves this by:**
+1.  **Scoring Evidence, Not Keywords**: AI evaluates the *content* of resumes and screening answers against the job description.
+2.  **Closing the Feedback Loop**: Every rejected candidate receives personalized, AI-generated advice on how to improve.
+3.  **Protecting Fairness**: Job criteria are locked once applications start to prevent moving goalposts.
 
 ---
 
-# 2️⃣ USER ROLES & RESPONSIBILITIES
+## 🚀 Key Features
 
-## 👩‍💼 HR (Recruiter)
+### 👩‍💼 For HR (Recruiters)
+- **Smart Job Posting**: Create jobs with custom screening questions (Mandatory/Optional).
+- **AI-Assisted Shortlisting**: Instantly see a ranked list of candidates based on an **AI Score (0-100)**.
+- **Bulk Actions**: "Shortlist Top 5" automatically moves the best candidates to review and rejects the rest.
+- **Deep Insights**: View detailed AI analysis of *why* a candidate is a good fit (Strengths/Weaknesses).
+- **Excel Export**: Download full applicant data for offline analysis.
 
-| Responsibility      | Description                       |
-| ------------------- | --------------------------------- |
-| Create job          | Define job description & deadline |
-| Add questions       | Mandatory / optional screening    |
-| Review applications | Resume + answers + AI insights    |
-| Decide outcome      | Accept / Reject                   |
-| Close job           | Stop new applications             |
-
----
-
-## 👨‍💻 Candidate
-
-| Responsibility   | Description                        |
-| ---------------- | ---------------------------------- |
-| Register / login | Access platform                    |
-| View jobs        | See open positions                 |
-| Apply            | Upload resume + answer questions   |
-| Track status     | UNDER_REVIEW / ACCEPTED / REJECTED |
-| Receive advice   | Only after rejection               |
+### 👨‍💻 For Candidates
+- **Fair Application Process**: Apply with a Resume (PDF) and answer specific screening questions.
+- **Transparent Tracking**: Real-time status updates (Submitted → Under Review → Shortlisted).
+- **Constructive Rejection**: If rejected, receive an email with **specific, actionable feedback** on skills to improve.
+- **Dashboard**: Track all applications and performance trends in one place.
 
 ---
 
-# 3️⃣ AUTHENTICATION & AUTHORIZATION FLOW
+## 🏗️ Architecture Overview
 
-## Authentication
+PramaanHire follows a robust **Layered Architecture** with asynchronous AI processing.
 
-* Email + password
-* Spring Security
-* Password hashing (BCrypt)
-
-## Authorization
-
-Role-based access:
-
-| Role           | Access              |
-| -------------- | ------------------- |
-| ROLE_HR        | HR APIs only        |
-| ROLE_CANDIDATE | Candidate APIs only |
-
----
-
-# 4️⃣ DETAILED END-TO-END FLOWS
-
----
-
-## 4.1 Candidate Application Flow (Step-by-Step)
-
-### Step 1: Registration
-
-```
-POST /auth/register
-```
-
-* Candidate account created
-* Role = ROLE_CANDIDATE
-
----
-
-### Step 2: Login
-
-```
-POST /auth/login
-```
-
-* JWT / session issued
-
----
-
-### Step 3: View Open Jobs
-
-```
-GET /jobs
-```
-
-System returns:
-
-* Jobs where:
-
-  * status = OPEN
-  * deadline >= current_date
-
----
-
-### Step 4: Apply for Job
-
-```
-POST /jobs/{jobId}/apply
-```
-
-Candidate submits:
-
-* Resume URL
-* Answers to screening questions
-
-System validations:
-
-* Job must be OPEN
-* Deadline not passed
-* All mandatory questions answered
-
----
-
-### Step 5: Application Stored
-
-Application status:
-
-```
-UNDER_REVIEW
-```
-
-AI processing is triggered **internally**.
-
----
-
-### Step 6: Await HR Decision
-
-Candidate sees only:
-
-* Job title
-* Status
-
-❌ No AI score
-❌ No advice
-
----
-
-### Step 7: Rejection Handling
-
-If HR rejects:
-
-* AI advice is fetched from DB
-* Rejection email sent
-* Candidate receives guidance
-
----
-
-## 4.2 HR Hiring Flow (Step-by-Step)
-
-### Step 1: HR Login
-
-```
-POST /auth/login
+```mermaid
+graph TD
+    Client[React Frontend] -->|REST API| Controller[Spring Boot Controller]
+    Controller -->|Business Logic| Service[Service Layer]
+    Service -->|Data Access| Repo[JPA Repository]
+    Repo -->|Persist| DB[(MySQL Database)]
+    
+    Service -->|Async Event| AI_Service[AI Evaluation Service]
+    AI_Service -->|Prompt| LLM[Groq / Llama-3]
+    LLM -->|JSON Analysis| AI_Service
+    AI_Service -->|Update Score| DB
+    
+    Service -->|Status Change| Email[Email Service]
+    Email -->|SMTP| Candidate[Candidate Inbox]
 ```
 
 ---
 
-### Step 2: Create Job
+## 🔄 Core Workflows
 
-```
-POST /hr/jobs
-```
-
-HR defines:
-
-* Title
-* Description
-* Deadline
-* Screening questions
-
-Job status = `OPEN`
-
----
-
-### Step 3: Review Applications
-
-```
-GET /hr/jobs/{jobId}/applications
+### 1. The Application Flow
+```mermaid
+sequenceDiagram
+    participant C as Candidate
+    participant API as Backend API
+    participant DB as Database
+    participant AI as AI Engine
+    
+    C->>API: Submit Application (Resume + Answers)
+    API->>DB: Save Application (Status: SUBMITTED)
+    API-->>C: Success Response
+    
+    Note right of API: Async Process Starts
+    API->>AI: Analyze Resume vs Job Description
+    AI->>AI: Extract Text & Evaluate
+    AI->>DB: Update Application with Score & Feedback
 ```
 
-HR sees:
-
-* Candidate info
-* Resume URL
-* Answers
-* AI score
-* AI advice
-* Status
-
----
-
-### Step 4: Decision
-
-```
-PUT /hr/applications/{applicationId}/status
-```
-
-* ACCEPTED → status updated
-* REJECTED → status updated + email sent
-
----
-
-### Step 5: Close Job
-
-```
-PUT /hr/jobs/{jobId}/close
-```
-
-Job status = `CLOSED`
-
----
-
-# 5️⃣ SCREENING QUESTIONS FLOW
-
-## Purpose
-
-* Reduce resume-only bias
-* Capture depth of understanding
-* Provide AI with structured signals
-
----
-
-## Question Types
-
-| Type      | Meaning                   |
-| --------- | ------------------------- |
-| Mandatory | Must be answered to apply |
-| Optional  | Additional signal         |
-
----
-
-## Question Lifecycle
-
-1. Created with job
-2. Stored in DB
-3. Rendered to candidate
-4. Validated on submission
-5. Used in AI analysis
-
----
-
-# 6️⃣ AI PROCESSING FLOW (VERY IMPORTANT)
-
-## When AI Runs
-
-* Immediately after application submission
-
-## AI Inputs
-
-* Resume text
-* Job description
-* Screening answers
-
-## AI Outputs (Internal Only)
-
-* Match score (numeric)
-* Strengths
-* Skill gaps
-* Improvement advice
-
-## AI Output Usage
-
-| Consumer  | Access                     |
-| --------- | -------------------------- |
-| HR        | Full access                |
-| Candidate | Advice only (on rejection) |
-
----
-
-# 7️⃣ API SPECIFICATION (FULL)
-
-## AUTH APIs
-
-### Register
-
-```
-POST /auth/register
-```
-
-### Login
-
-```
-POST /auth/login
+### 2. The Hiring Decision Flow
+```mermaid
+sequenceDiagram
+    participant HR as Recruiter
+    participant API as Backend API
+    participant Email as Email Service
+    
+    HR->>API: View Candidate List (Sorted by Score)
+    HR->>API: Click "Shortlist Top 5"
+    
+    loop For Top 5 Candidates
+        API->>DB: Update Status -> UNDER_REVIEW
+    end
+    
+    loop For Others
+        API->>DB: Update Status -> REJECTED
+        API->>Email: Send Rejection Email (with AI Feedback)
+    end
 ```
 
 ---
 
-## HR APIs
+## 🛠️ Tech Stack
 
-### Create Job
-
-```
-POST /hr/jobs
-```
-
-### Close Job
-
-```
-PUT /hr/jobs/{jobId}/close
-```
-
-### View Applications
-
-```
-GET /hr/jobs/{jobId}/applications
-```
-
-### Update Application Status
-
-```
-PUT /hr/applications/{applicationId}/status
-```
+- **Backend**: Java 17, Spring Boot 3.3, Spring Security (JWT)
+- **Frontend**: React, Vite, Tailwind CSS, Recharts
+- **AI Engine**: Spring AI + Groq (Llama-3.3-70b)
+- **Database**: MySQL 8.0
+- **Tools**: Apache PDFBox (Resume Parsing), Apache POI (Excel), Docker
 
 ---
 
-## Candidate APIs
+## 📚 Documentation
 
-### View Jobs
-
-```
-GET /jobs
-```
-
-### Apply for Job
-
-```
-POST /jobs/{jobId}/apply
-```
-
-### View My Applications
-
-```
-GET /candidate/applications
-```
+For detailed technical documentation, API endpoints, and setup instructions, please refer to the **[Project Summary](./PROJECT_SUMMARY.md)**.
 
 ---
 
-# 8️⃣ DATABASE DESIGN (MySQL – DETAILED)
+### 🏃‍♂️ How to Run
+
+1.  **Backend**:
+    *   Configure `application.properties` (DB, Mail, Groq API Key).
+    *   Run `mvn spring-boot:run`.
+2.  **Frontend**:
+    *   `cd frontend/frontend`
+    *   `npm install`
+    *   `npm run dev`
+3.  **Access**:
+    *   Frontend: `http://localhost:5173`
+    *   Swagger API: `http://localhost:8080/swagger-ui.html`
 
 ---
-
-## 8.1 users
-
-| Column     | Type      | Description     |
-| ---------- | --------- | --------------- |
-| id         | BIGINT PK | User ID         |
-| email      | VARCHAR   | Unique email    |
-| password   | VARCHAR   | Hashed password |
-| role       | ENUM      | HR / CANDIDATE  |
-| created_at | TIMESTAMP | Creation time   |
-
----
-
-## 8.2 jobs
-
-| Column      | Type      | Description          |
-| ----------- | --------- | -------------------- |
-| id          | BIGINT PK | Job ID               |
-| title       | VARCHAR   | Job title            |
-| description | TEXT      | Job description      |
-| deadline    | DATE      | Application deadline |
-| status      | ENUM      | OPEN / CLOSED        |
-| created_by  | BIGINT FK | HR user              |
-| created_at  | TIMESTAMP | Creation time        |
-
----
-
-## 8.3 job_questions
-
-| Column        | Type      | Description     |
-| ------------- | --------- | --------------- |
-| id            | BIGINT PK | Question ID     |
-| job_id        | BIGINT FK | Related job     |
-| question_text | TEXT      | Question        |
-| mandatory     | BOOLEAN   | Required or not |
-
----
-
-## 8.4 applications
-
-| Column       | Type      | Description                        |
-| ------------ | --------- | ---------------------------------- |
-| id           | BIGINT PK | Application ID                     |
-| job_id       | BIGINT FK | Job                                |
-| candidate_id | BIGINT FK | Candidate                          |
-| resume_url   | VARCHAR   | Resume storage                     |
-| status       | ENUM      | UNDER_REVIEW / ACCEPTED / REJECTED |
-| ai_score     | INT       | Internal score                     |
-| ai_advice    | TEXT      | Improvement guidance               |
-| created_at   | TIMESTAMP | Applied time                       |
-
----
-
-## 8.5 application_answers
-
-| Column         | Type      | Description      |
-| -------------- | --------- | ---------------- |
-| id             | BIGINT PK | Answer ID        |
-| application_id | BIGINT FK | Application      |
-| question_id    | BIGINT FK | Question         |
-| answer_text    | TEXT      | Candidate answer |
-
----
-
-## 8.6 email_logs (Optional)
-
-| Column         | Type      | Description     |
-| -------------- | --------- | --------------- |
-| id             | BIGINT PK | Log ID          |
-| application_id | BIGINT FK | Application     |
-| email_type     | VARCHAR   | REJECTION       |
-| sent_at        | TIMESTAMP | Email sent time |
-
----
-
-# 9️⃣ WHY THIS IS NOT A TRADITIONAL ATS
-
-| Area       | Traditional ATS | PramaanHire  |
-| ---------- | --------------- | ------------ |
-| Screening  | Keywords        | Evidence     |
-| Feedback   | None            | Constructive |
-| AI         | Black-box       | Explainable  |
-| Candidate  | Ignored         | Guided       |
-| HR control | Partial         | Full         |
-
----
-
-# 🔟 MVP IMPLEMENTATION PRIORITY (CODING ORDER)
-
-1. Auth + roles
-2. Job + questions
-3. Application submission
-4. AI analysis service
-5. HR review APIs
-6. Rejection email
-
----
-
-# 1️⃣1️⃣ FINAL STATEMENT
-
-**PramaanHire** is not about faster rejection.
-It is about **better decisions, backed by evidence**.
-
-> *Evidence-Based Hiring, Explained.*
-
----
+*Built for the Future of Hiring.*

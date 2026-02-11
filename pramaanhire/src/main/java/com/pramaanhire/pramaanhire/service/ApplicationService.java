@@ -27,10 +27,10 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -66,7 +66,7 @@ public class ApplicationService {
         if (job.getStatus() != JobStatus.OPEN || !job.isActive()) {
             throw new RuntimeException("This job is no longer accepting applications");
         }
-        if (job.getApplicationDeadline() != null && job.getApplicationDeadline().isBefore(LocalDateTime.now())) {
+        if (job.getApplicationDeadline() != null && job.getApplicationDeadline().isBefore(java.time.LocalDateTime.now())) {
             throw new RuntimeException("The application deadline for this job has passed");
         }
 
@@ -109,6 +109,11 @@ public class ApplicationService {
 
         // Save Answers
         for (ApplicationAnswerDto ansDto : answerDtos) {
+            // Skip empty answers (unless mandatory, which is caught by validateAnswers)
+            if (ansDto.getAnswerText() == null || ansDto.getAnswerText().trim().isEmpty()) {
+                continue;
+            }
+
             JobQuestion question = job.getQuestions().stream()
                     .filter(q -> q.getId().equals(ansDto.getQuestionId()))
                     .findFirst()
@@ -160,6 +165,17 @@ public class ApplicationService {
             throw new AccessDeniedException("You are not authorized to view this application");
         }
 
+        ApplicationDetailDto.AiEvaluationDto aiEvalDto = null;
+        if (application.getAiEvaluation() != null) {
+            aiEvalDto = ApplicationDetailDto.AiEvaluationDto.builder()
+                    .strengths(application.getAiEvaluation().getStrengths())
+                    .weaknesses(application.getAiEvaluation().getWeaknesses())
+                    .improvementTips(application.getAiEvaluation().getImprovementTips())
+                    .confidenceScore(application.getAiEvaluation().getConfidenceScore())
+                    .modelUsed(application.getAiEvaluation().getModelUsed())
+                    .build();
+        }
+
         return ApplicationDetailDto.builder()
                 .applicationId(application.getId())
                 .jobId(application.getJob().getId())
@@ -168,6 +184,9 @@ public class ApplicationService {
                 .status(application.getStatus())
                 .submittedAt(application.getSubmittedAt())
                 .resumeUrl(fileBaseUrl + application.getResumeUrl())
+                .aiScore(application.getAiScore())
+                .aiSummary(application.getAiSummary())
+                .aiEvaluation(aiEvalDto)
                 .answers(application.getAnswers().stream()
                         .map(ans -> ApplicationDetailDto.AnswerDetailDto.builder()
                                 .questionText(ans.getQuestion().getQuestionText())
@@ -196,17 +215,17 @@ public class ApplicationService {
 
     @Transactional(readOnly = true)
     public CandidateDashboardDto getCandidateDashboard(Long candidateId) {
-        Page<Application> recentAppsPage = applicationRepository.findByCandidateId(
-                candidateId, 
-                PageRequest.of(0, 5, Sort.by(Sort.Direction.DESC, "submittedAt"))
-        );
-
+        // Fetch all applications for stats
         List<Application> allApps = applicationRepository.findByCandidateId(candidateId, Pageable.unpaged()).getContent();
         
+        // Status Breakdown
         Map<String, Long> statusBreakdown = allApps.stream()
                 .collect(Collectors.groupingBy(app -> app.getStatus().name(), Collectors.counting()));
 
-        List<ApplicationSummaryDto> recentApps = recentAppsPage.getContent().stream()
+        // Recent Applications (Top 5)
+        List<ApplicationSummaryDto> recentApps = allApps.stream()
+                .sorted(Comparator.comparing(Application::getSubmittedAt).reversed())
+                .limit(5)
                 .map(app -> ApplicationSummaryDto.builder()
                         .applicationId(app.getId())
                         .jobId(app.getJob().getId())
@@ -217,10 +236,40 @@ public class ApplicationService {
                         .build())
                 .collect(Collectors.toList());
 
+        // AI Stats
+        DoubleSummaryStatistics aiStats = allApps.stream()
+                .map(Application::getAiScore)
+                .filter(Objects::nonNull)
+                .mapToDouble(BigDecimal::doubleValue)
+                .summaryStatistics();
+        
+        double latestScore = allApps.stream()
+                .filter(a -> a.getAiScore() != null)
+                .sorted(Comparator.comparing(Application::getSubmittedAt).reversed())
+                .map(a -> a.getAiScore().doubleValue())
+                .findFirst()
+                .orElse(0.0);
+
+        // Application Trend (Last 30 Days)
+        Map<String, Long> trend = new TreeMap<>();
+        LocalDate today = LocalDate.now();
+        for (int i = 29; i >= 0; i--) {
+            LocalDate date = today.minusDays(i);
+            String key = date.format(DateTimeFormatter.ofPattern("MM-dd"));
+            long count = allApps.stream()
+                    .filter(a -> a.getSubmittedAt().toLocalDate().equals(date))
+                    .count();
+            trend.put(key, count);
+        }
+
         return CandidateDashboardDto.builder()
                 .totalApplications(allApps.size())
                 .statusBreakdown(statusBreakdown)
                 .recentApplications(recentApps)
+                .averageAiScore(aiStats.getCount() > 0 ? Math.round(aiStats.getAverage() * 10.0) / 10.0 : 0.0)
+                .highestAiScore(aiStats.getCount() > 0 ? aiStats.getMax() : 0.0)
+                .latestAiScore(latestScore)
+                .applicationsTrend(trend)
                 .build();
     }
 

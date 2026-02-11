@@ -6,6 +6,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -22,6 +23,11 @@ public class ApplicationDetailDto {
     private LocalDateTime submittedAt;
     private String resumeUrl;
     private List<AnswerDetailDto> answers;
+    
+    // AI Feedback
+    private BigDecimal aiScore;
+    private String aiSummary;
+    private AiEvaluationDto aiEvaluation;
 
     @Data
     @Builder
@@ -30,5 +36,17 @@ public class ApplicationDetailDto {
     public static class AnswerDetailDto {
         private String questionText;
         private String answerText;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class AiEvaluationDto {
+        private String strengths;
+        private String weaknesses;
+        private String improvementTips;
+        private BigDecimal confidenceScore;
+        private String modelUsed;
     }
 }

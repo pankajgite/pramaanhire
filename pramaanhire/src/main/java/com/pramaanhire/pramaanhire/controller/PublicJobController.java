@@ -3,6 +3,7 @@ package com.pramaanhire.pramaanhire.controller;
 import com.pramaanhire.pramaanhire.dto.JobDetailDto;
 import com.pramaanhire.pramaanhire.dto.JobSummaryDto;
 import com.pramaanhire.pramaanhire.service.PublicJobService;
+import com.pramaanhire.pramaanhire.util.JwtUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -12,11 +13,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/jobs")
@@ -25,10 +22,12 @@ import org.springframework.web.bind.annotation.RestController;
 public class PublicJobController {
 
     private final PublicJobService publicJobService;
+    private final JwtUtil jwtUtil;
 
     @GetMapping
     @Operation(summary = "List all open jobs with filters (Public)")
     public ResponseEntity<Page<JobSummaryDto>> getOpenJobs(
+            @RequestHeader(value = "Authorization", required = false) String token,
             @Parameter(description = "Search by job title or skills (in description)") 
             @RequestParam(required = false) String title,
             
@@ -40,12 +39,35 @@ public class PublicJobController {
             
             @PageableDefault(sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
         
-        return ResponseEntity.ok(publicJobService.getOpenJobs(title, location, datePosted, pageable));
+        Long candidateId = null;
+        if (token != null && token.startsWith("Bearer ")) {
+            try {
+                String jwt = token.substring(7);
+                candidateId = jwtUtil.extractClaim(jwt, claims -> claims.get("userId", Long.class));
+            } catch (Exception e) {
+                // Ignore invalid token for public endpoint
+            }
+        }
+        
+        return ResponseEntity.ok(publicJobService.getOpenJobs(title, location, datePosted, candidateId, pageable));
     }
 
     @GetMapping("/{jobId}")
     @Operation(summary = "Get details of a specific open job (Public)")
-    public ResponseEntity<JobDetailDto> getJobDetails(@PathVariable Long jobId) {
-        return ResponseEntity.ok(publicJobService.getPublicJobDetails(jobId));
+    public ResponseEntity<JobDetailDto> getJobDetails(
+            @RequestHeader(value = "Authorization", required = false) String token,
+            @PathVariable Long jobId) {
+        
+        Long candidateId = null;
+        if (token != null && token.startsWith("Bearer ")) {
+            try {
+                String jwt = token.substring(7);
+                candidateId = jwtUtil.extractClaim(jwt, claims -> claims.get("userId", Long.class));
+            } catch (Exception e) {
+                // Ignore invalid token
+            }
+        }
+
+        return ResponseEntity.ok(publicJobService.getPublicJobDetails(jobId, candidateId));
     }
 }

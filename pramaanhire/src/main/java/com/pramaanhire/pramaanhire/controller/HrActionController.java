@@ -5,6 +5,7 @@ import com.pramaanhire.pramaanhire.service.ExcelExportService;
 import com.pramaanhire.pramaanhire.service.HrActionService;
 import com.pramaanhire.pramaanhire.util.JwtUtil;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -40,16 +41,20 @@ public class HrActionController {
 
     @GetMapping("/jobs/{jobId}/applications")
     @PreAuthorize("hasRole('HR')")
-    @Operation(summary = "Get all applications for a specific job (HR only)")
+    @Operation(summary = "Get all applications for a specific job with filtering and searching")
     public ResponseEntity<Page<HrApplicationSummaryDto>> getApplicationsForJob(
             @RequestHeader("Authorization") String token,
             @PathVariable Long jobId,
+            @Parameter(description = "Filter by status (e.g., SUBMITTED, SHORTLISTED)") 
+            @RequestParam(required = false) String status,
+            @Parameter(description = "Search by candidate name or email") 
+            @RequestParam(required = false) String search,
             @PageableDefault(sort = "aiScore", direction = Sort.Direction.DESC) Pageable pageable) {
         
         String jwt = token.substring(7);
         Long hrId = jwtUtil.extractClaim(jwt, claims -> claims.get("userId", Long.class));
         
-        return ResponseEntity.ok(hrActionService.getApplicationsForJob(jobId, hrId, pageable));
+        return ResponseEntity.ok(hrActionService.getApplicationsForJob(jobId, hrId, status, search, pageable));
     }
 
     @GetMapping("/jobs/{jobId}/applications/export")

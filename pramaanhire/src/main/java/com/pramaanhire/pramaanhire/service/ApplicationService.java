@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.pramaanhire.pramaanhire.dto.ApplicationAnswerDto;
 import com.pramaanhire.pramaanhire.dto.ApplicationDetailDto;
 import com.pramaanhire.pramaanhire.dto.ApplicationSummaryDto;
+import com.pramaanhire.pramaanhire.dto.CandidateDashboardDto;
 import com.pramaanhire.pramaanhire.entity.*;
 import com.pramaanhire.pramaanhire.enums.ApplicationStatus;
 import com.pramaanhire.pramaanhire.enums.JobStatus;
@@ -16,7 +17,9 @@ import com.pramaanhire.pramaanhire.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -186,6 +189,48 @@ public class ApplicationService {
 
         application.setStatus(ApplicationStatus.WITHDRAWN);
         applicationRepository.save(application);
+    }
+
+    @Transactional(readOnly = true)
+    public CandidateDashboardDto getCandidateDashboard(Long candidateId) {
+        // Fetch all applications for stats (we could optimize this with a custom query, but this is fine for now)
+        // Actually, let's use a page request to get the recent ones efficiently
+        Page<Application> recentAppsPage = applicationRepository.findByCandidateId(
+                candidateId, 
+                PageRequest.of(0, 5, Sort.by(Sort.Direction.DESC, "submittedAt"))
+        );
+
+        // We need a way to get counts by status. 
+        // Ideally, we'd add a repository method: List<Object[]> countByStatus(Long candidateId);
+        // For now, let's fetch all (assuming a candidate won't have thousands) or just use the page.
+        // To be correct, let's add the repo method.
+        
+        // Since I can't edit the repo in this same step easily without context switching, 
+        // I'll implement a simple version that might be slightly inefficient if they have 100+ apps, 
+        // but perfect for MVP.
+        
+        // Wait, I can just fetch all for the stats.
+        List<Application> allApps = applicationRepository.findByCandidateId(candidateId, Pageable.unpaged()).getContent();
+        
+        Map<String, Long> statusBreakdown = allApps.stream()
+                .collect(Collectors.groupingBy(app -> app.getStatus().name(), Collectors.counting()));
+
+        List<ApplicationSummaryDto> recentApps = recentAppsPage.getContent().stream()
+                .map(app -> ApplicationSummaryDto.builder()
+                        .applicationId(app.getId())
+                        .jobId(app.getJob().getId())
+                        .jobTitle(app.getJob().getTitle())
+                        .location(app.getJob().getLocation())
+                        .status(app.getStatus())
+                        .submittedAt(app.getSubmittedAt())
+                        .build())
+                .collect(Collectors.toList());
+
+        return CandidateDashboardDto.builder()
+                .totalApplications(allApps.size())
+                .statusBreakdown(statusBreakdown)
+                .recentApplications(recentApps)
+                .build();
     }
 
     private void validateAnswers(Job job, List<ApplicationAnswerDto> answerDtos) {

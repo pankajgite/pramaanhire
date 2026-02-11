@@ -23,4 +23,5 @@ public class JobSummaryDto {
     private LocalDateTime createdAt;
     private int questionCount;
     private long applicationCount;
+    private boolean hasApplied; // New field for candidates
 }

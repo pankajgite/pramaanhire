@@ -20,7 +20,7 @@ import java.util.List;
 public class JobDetailDto {
     @JsonProperty("jobId")
     private Long id;
-
+    
     private String title;
     private String description;
     private String location;
@@ -29,4 +29,6 @@ public class JobDetailDto {
     private LocalDateTime applicationDeadline;
     private LocalDateTime createdAt;
     private List<JobQuestionDto> questions;
+    private boolean hasApplied;
+    private Long applicationId; // Added field to link to the specific application
 }

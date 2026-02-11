@@ -8,11 +8,14 @@ import CreateJob from './pages/hr/CreateJob';
 import JobDetails from './pages/hr/JobDetails';
 import ApplicationDetails from './pages/hr/ApplicationDetails';
 import MyJobs from './pages/hr/MyJobs';
+import CandidateLayout from './components/CandidateLayout';
+import CandidateDashboard from './pages/candidate/CandidateDashboard';
+import FindJobs from './pages/candidate/FindJobs';
+import JobView from './pages/candidate/JobView';
+import MyApplications from './pages/candidate/MyApplications';
+import ApplicationView from './pages/candidate/ApplicationView';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
-
-// Placeholder for Candidate Dashboard (we will build this next)
-const CandidateDashboard = () => <div className="p-10 text-2xl font-bold">Candidate Dashboard (Coming Soon)</div>;
 
 function App() {
   return (
@@ -34,7 +37,13 @@ function App() {
           </Route>
 
           {/* Candidate Routes */}
-          <Route path="/candidate/dashboard" element={<CandidateDashboard />} />
+          <Route path="/candidate" element={<CandidateLayout />}>
+            <Route path="dashboard" element={<CandidateDashboard />} />
+            <Route path="jobs" element={<FindJobs />} />
+            <Route path="jobs/:jobId" element={<JobView />} />
+            <Route path="my-applications" element={<MyApplications />} />
+            <Route path="my-applications/:applicationId" element={<ApplicationView />} />
+          </Route>
         </Routes>
       </Router>
     </AuthProvider>

@@ -7,15 +7,15 @@ PramaanHire is an **Evidence-Based AI-Powered Hiring Platform** designed to stre
 
 ## 🛠️ Tech Stack & Dependencies
 - **Framework**: Spring Boot 3.3.2 (Java 17)
+- **Frontend**: React + Vite + Tailwind CSS (v3) + Recharts + Framer Motion
 - **Database**: MySQL 8.0+ (Spring Data JPA)
-- **Security**: Spring Security + JWT (Stateless)
+- **Security**: Spring Security + JWT (Stateless) + CORS Config
 - **AI Engine**: Spring AI + Groq API (`llama-3.3-70b-versatile`)
 - **Resume Parsing**: Apache PDFBox (`2.0.29`)
 - **Excel Export**: Apache POI (`poi-ooxml 5.2.5`)
 - **Email**: Spring Boot Starter Mail (JavaMailSender)
 - **File Storage**: Local File System (`D:/uploads`)
 - **Documentation**: Swagger UI / OpenAPI (`springdoc-openapi-starter-webmvc-ui 2.5.0`)
-- **Utilities**: Lombok, Jakarta Validation
 
 ---
 
@@ -27,24 +27,36 @@ PramaanHire is an **Evidence-Based AI-Powered Hiring Platform** designed to stre
 - **Security Config**:
   - **Public**: Auth, Swagger, Job Discovery, File Downloads (`/api/files/**`).
   - **Protected**: All other endpoints require valid JWT.
+  - **CORS**: Configured to allow requests from `http://localhost:5173`.
 - **Global Exception Handling**: Returns structured JSON errors (401, 403, 409, 400).
 
 ---
 
 ## 👔 2. HR Module (Job Management)
+- **Dashboard**:
+  - KPI Cards (Open Jobs, Total Apps, Shortlisted, Hired).
+  - Charts: Application Status Donut Chart, 30-Day Trend Line Chart.
+  - AI Snapshot: Average/High/Low scores.
+  - Recent Activity Feed.
 - **Create Job**: HR defines title, description, employment type, and deadline.
 - **Screening Questions**: HR adds custom questions (Mandatory/Optional, Max Length).
 - **Update Job**:
   - **Safe Fields**: Title, Description, Deadline (always editable).
   - **Restricted Fields**: Location, Questions (Locked if applications > 0 to ensure fairness).
-- **Job Dashboard**: Paginated view of all jobs created by the logged-in HR.
-- **Validation**: Ensures deadlines are in the future for OPEN jobs.
+- **My Jobs**: List view of all posted jobs with applicant counts.
 
 ---
 
 ## 📋 3. HR Action Module (Candidate Management)
-- **View Applications**: Paginated list of candidates for a job, sorted by **AI Score** (High to Low).
-- **Full Application Details**: View Resume, Answers, AI Evaluation, and HR Notes.
+- **View Applications**:
+  - Advanced Filtering: Status, Search (Name/Email).
+  - Pagination: Full support.
+  - Sorting: By AI Score (High to Low) by default.
+- **Full Application Details**:
+  - Resume Download.
+  - **AI Evaluation**: Score, Summary, Strengths, Weaknesses, Tips.
+  - Candidate's Answers to Screening Questions.
+  - HR Notes.
 - **Manual Status Update**:
   - Transitions: `SUBMITTED` -> `UNDER_REVIEW` -> `SHORTLISTED` -> `HIRED`.
   - Rejection allowed from any stage.
@@ -55,23 +67,28 @@ PramaanHire is an **Evidence-Based AI-Powered Hiring Platform** designed to stre
     - **Top N**: Moved to `UNDER_REVIEW` (Under Consideration).
     - **Others**: Moved to `REJECTED` (Auto-rejected).
 - **Excel Export**: Downloads all application data (including AI feedback) as `.xlsx`.
-- **Allowed Actions API**: Dynamically returns valid next statuses for UI buttons.
 
 ---
 
 ## 🔍 4. Candidate Module
-- **Public Job Board**:
-  - View `OPEN` jobs (Screening questions hidden).
-  - **Advanced Filters**: Search by Title/Skill, Location, Date Posted (24h, 7d, 30d).
+- **Dashboard**:
+  - Welcome Banner.
+  - KPI Cards (Total Applied, Status Breakdown).
+  - Application Activity Chart.
+  - AI Performance Snapshot (Avg/High/Latest Score).
+  - Recent Updates Feed.
+- **Find Jobs**:
+  - **Search**: By Title/Skill.
+  - **Filters**: Location, Date Posted (24h, 7d, 30d).
+  - **Status Indicators**: "Applied" badge on jobs already applied to.
 - **Application Flow**:
-  1. **Prepare**: Authenticated candidate fetches job details *with* questions.
-  2. **Apply**: Uploads PDF Resume + JSON Answers.
+  1. **View Job**: See description (Questions hidden).
+  2. **Apply**: Upload PDF Resume + Answer Questions.
   3. **Validation**: Checks mandatory answers, word limits, and file type.
-- **Candidate Dashboard**:
-  - **Stats**: Total Applied, Status Breakdown (e.g., 2 Shortlisted, 1 Rejected).
-  - **Recent Activity**: List of last 5 applications.
-- **My Applications**: View full details of submitted applications.
-- **Withdraw Application**: Allowed only if status is `SUBMITTED`.
+- **My Applications**:
+  - List of all submissions with status.
+  - **View Details**: See submitted resume, answers, and **AI Feedback** (if Rejected/Shortlisted).
+  - **Withdraw**: Allowed only if status is `SUBMITTED`.
 
 ---
 
@@ -136,8 +153,9 @@ Powered by `JavaMailSender` (SMTP).
 - `POST /api/hr/jobs` - Create Job
 - `PUT /api/hr/jobs/{id}` - Update Job (Restricted)
 - `GET /api/hr/jobs` - List My Jobs
+- `GET /api/hr/dashboard` - HR Dashboard Stats
 - `GET /api/hr/jobs/{id}` - Job Details
-- `GET /api/hr/jobs/{id}/applications` - List Applications
+- `GET /api/hr/jobs/{id}/applications` - List Applications (Filter/Search)
 - `GET /api/hr/jobs/{id}/applications/export` - **Download Excel**
 - `POST /api/hr/jobs/{id}/shortlist-top` - **Bulk AI Shortlist**
 - `GET /api/hr/applications/{id}` - Full App Details

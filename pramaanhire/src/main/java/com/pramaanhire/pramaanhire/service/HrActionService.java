@@ -1,9 +1,12 @@
 package com.pramaanhire.pramaanhire.service;
 
+import com.pramaanhire.pramaanhire.dto.AllowedActionsDto;
 import com.pramaanhire.pramaanhire.dto.HrApplicationDetailDto;
 import com.pramaanhire.pramaanhire.dto.HrApplicationSummaryDto;
+import com.pramaanhire.pramaanhire.dto.UpdateStatusRequest;
 import com.pramaanhire.pramaanhire.entity.Application;
 import com.pramaanhire.pramaanhire.entity.Job;
+import com.pramaanhire.pramaanhire.enums.ApplicationStatus;
 import com.pramaanhire.pramaanhire.repository.ApplicationRepository;
 import com.pramaanhire.pramaanhire.repository.JobRepository;
 import lombok.RequiredArgsConstructor;
@@ -14,6 +17,8 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.stream.Collectors;
 
 @Service
@@ -89,5 +94,97 @@ public class HrActionService {
                                 .build())
                         .collect(Collectors.toList()))
                 .build();
+    }
+
+    @Transactional
+    public void updateApplicationStatus(Long applicationId, UpdateStatusRequest request, Long hrId) {
+        Application application = applicationRepository.findById(applicationId)
+                .orElseThrow(() -> new RuntimeException("Application not found"));
+
+        // Security Check
+        if (!application.getJob().getHr().getId().equals(hrId)) {
+            throw new AccessDeniedException("You are not authorized to update this application");
+        }
+
+        ApplicationStatus currentStatus = application.getStatus();
+        ApplicationStatus newStatus = request.getStatus();
+
+        // Validate Transitions
+        validateStatusTransition(currentStatus, newStatus);
+
+        application.setStatus(newStatus);
+        
+        if (request.getHrNotes() != null && !request.getHrNotes().trim().isEmpty()) {
+            application.setHrNotes(request.getHrNotes());
+        }
+
+        applicationRepository.save(application);
+    }
+
+    @Transactional(readOnly = true)
+    public AllowedActionsDto getAllowedActions(Long applicationId, Long hrId) {
+        Application application = applicationRepository.findById(applicationId)
+                .orElseThrow(() -> new RuntimeException("Application not found"));
+
+        if (!application.getJob().getHr().getId().equals(hrId)) {
+            throw new AccessDeniedException("You are not authorized to view this application");
+        }
+
+        List<ApplicationStatus> allowed = new ArrayList<>();
+        ApplicationStatus current = application.getStatus();
+
+        switch (current) {
+            case SUBMITTED:
+                allowed.add(ApplicationStatus.UNDER_REVIEW);
+                allowed.add(ApplicationStatus.REJECTED);
+                break;
+            case UNDER_REVIEW:
+                allowed.add(ApplicationStatus.SHORTLISTED);
+                allowed.add(ApplicationStatus.REJECTED);
+                break;
+            case SHORTLISTED:
+                allowed.add(ApplicationStatus.HIRED);
+                allowed.add(ApplicationStatus.REJECTED);
+                break;
+            default:
+                // Terminal states have no next actions
+                break;
+        }
+
+        return AllowedActionsDto.builder()
+                .applicationId(application.getId())
+                .currentStatus(current)
+                .allowedTransitions(allowed)
+                .build();
+    }
+
+    private void validateStatusTransition(ApplicationStatus current, ApplicationStatus next) {
+        if (current == next) return; // No change is valid
+
+        boolean isValid = false;
+
+        switch (current) {
+            case SUBMITTED:
+                if (next == ApplicationStatus.UNDER_REVIEW || next == ApplicationStatus.REJECTED) isValid = true;
+                break;
+            case UNDER_REVIEW:
+                if (next == ApplicationStatus.SHORTLISTED || next == ApplicationStatus.REJECTED) isValid = true;
+                break;
+            case SHORTLISTED:
+                if (next == ApplicationStatus.HIRED || next == ApplicationStatus.REJECTED) isValid = true;
+                break;
+            case REJECTED:
+            case HIRED:
+            case WITHDRAWN:
+                // Terminal states
+                isValid = false;
+                break;
+            default:
+                isValid = false;
+        }
+
+        if (!isValid) {
+            throw new RuntimeException("Invalid status transition from " + current + " to " + next);
+        }
     }
 }

@@ -13,4 +13,5 @@ public interface ApplicationRepository extends JpaRepository<Application, Long> 
     boolean existsByJobIdAndCandidateId(Long jobId, Long candidateId);
     Page<Application> findByCandidateId(Long candidateId, Pageable pageable);
     List<Application> findByIsAiProcessedFalse();
+    long countByJobId(Long jobId);
 }

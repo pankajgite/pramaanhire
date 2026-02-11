@@ -42,6 +42,20 @@ public class JobController {
         return ResponseEntity.ok(jobService.createJob(request, userId));
     }
 
+    @PutMapping("/{jobId}")
+    @PreAuthorize("hasRole('HR')")
+    @Operation(summary = "Update an existing job (Restricted if applications exist)")
+    public ResponseEntity<JobResponse> updateJob(
+            @RequestHeader("Authorization") String token,
+            @PathVariable Long jobId,
+            @Valid @RequestBody JobRequest request) {
+        
+        String jwt = token.substring(7);
+        Long userId = jwtUtil.extractClaim(jwt, claims -> claims.get("userId", Long.class));
+        
+        return ResponseEntity.ok(jobService.updateJob(jobId, request, userId));
+    }
+
     @GetMapping
     @PreAuthorize("hasRole('HR')")
     @Operation(summary = "Get all jobs created by the logged-in HR with pagination")

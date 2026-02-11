@@ -1,9 +1,6 @@
 package com.pramaanhire.pramaanhire.controller;
 
-import com.pramaanhire.pramaanhire.dto.AllowedActionsDto;
-import com.pramaanhire.pramaanhire.dto.HrApplicationDetailDto;
-import com.pramaanhire.pramaanhire.dto.HrApplicationSummaryDto;
-import com.pramaanhire.pramaanhire.dto.UpdateStatusRequest;
+import com.pramaanhire.pramaanhire.dto.*;
 import com.pramaanhire.pramaanhire.service.ExcelExportService;
 import com.pramaanhire.pramaanhire.service.HrActionService;
 import com.pramaanhire.pramaanhire.util.JwtUtil;
@@ -13,6 +10,8 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.core.io.InputStreamResource;
+import org.springframework.core.io.Resource;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -24,6 +23,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+import java.io.ByteArrayInputStream;
 import java.util.Map;
 
 @RestController
@@ -72,12 +72,28 @@ public class HrActionController {
 
         HttpHeaders headers = new HttpHeaders();
         headers.setContentDisposition(contentDisposition);
-        headers.setContentLength(excelData.length); // Explicitly set content length
+        headers.setContentLength(excelData.length);
         
         return ResponseEntity.ok()
                 .headers(headers)
                 .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
                 .body(excelData);
+    }
+
+    @PostMapping("/jobs/{jobId}/shortlist-top")
+    @PreAuthorize("hasRole('HR')")
+    @Operation(summary = "Bulk Action: Shortlist Top N candidates by AI Score, Reject others")
+    public ResponseEntity<?> shortlistTopCandidates(
+            @RequestHeader("Authorization") String token,
+            @PathVariable Long jobId,
+            @Valid @RequestBody BulkShortlistRequest request) {
+        
+        String jwt = token.substring(7);
+        Long hrId = jwtUtil.extractClaim(jwt, claims -> claims.get("userId", Long.class));
+        
+        hrActionService.shortlistTopCandidates(jobId, request.getTopN(), hrId);
+        
+        return ResponseEntity.ok(Map.of("message", "Bulk action completed successfully"));
     }
 
     @GetMapping("/applications/{applicationId}")

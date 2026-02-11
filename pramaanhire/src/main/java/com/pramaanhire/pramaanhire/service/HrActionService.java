@@ -12,6 +12,7 @@ import com.pramaanhire.pramaanhire.enums.ApplicationStatus;
 import com.pramaanhire.pramaanhire.repository.ApplicationRepository;
 import com.pramaanhire.pramaanhire.repository.JobRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -20,11 +21,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class HrActionService {
 
     private final JobRepository jobRepository;
@@ -112,16 +115,13 @@ public class HrActionService {
         ApplicationStatus currentStatus = application.getStatus();
         ApplicationStatus newStatus = request.getStatus();
 
-        // Idempotency Check: If status is same, do nothing
+        // Idempotency Check
         if (currentStatus == newStatus) {
-            // We can optionally update notes if they changed, but let's assume status update implies status change intent.
-            // If only notes are being updated, we should allow it but NOT send email.
-            
             if (request.getHrNotes() != null && !request.getHrNotes().trim().isEmpty()) {
                 application.setHrNotes(request.getHrNotes());
                 applicationRepository.save(application);
             }
-            return; // Exit early, no email trigger
+            return;
         }
 
         // Validate Transitions
@@ -136,6 +136,55 @@ public class HrActionService {
         applicationRepository.save(application);
 
         // Trigger Emails based on Status Change
+        triggerStatusEmail(application, newStatus);
+    }
+
+    @Transactional
+    public void shortlistTopCandidates(Long jobId, int topN, Long hrId) {
+        Job job = jobRepository.findById(jobId)
+                .orElseThrow(() -> new RuntimeException("Job not found"));
+
+        if (!job.getHr().getId().equals(hrId)) {
+            throw new AccessDeniedException("You are not authorized to manage this job");
+        }
+
+        // Fetch all applications that are eligible (SUBMITTED or UNDER_REVIEW)
+        List<Application> eligibleApps = applicationRepository.findByJobId(jobId, Pageable.unpaged()).getContent().stream()
+                .filter(app -> app.getStatus() == ApplicationStatus.SUBMITTED || app.getStatus() == ApplicationStatus.UNDER_REVIEW)
+                .sorted(Comparator.comparing(Application::getAiScore, Comparator.nullsLast(Comparator.reverseOrder())))
+                .collect(Collectors.toList());
+
+        if (eligibleApps.isEmpty()) {
+            throw new RuntimeException("No eligible applications found to process.");
+        }
+
+        int processedCount = 0;
+        for (Application app : eligibleApps) {
+            if (processedCount < topN) {
+                // Top N -> Move to UNDER_REVIEW (Consideration)
+                // Only update if not already UNDER_REVIEW to avoid redundant updates
+                if (app.getStatus() != ApplicationStatus.UNDER_REVIEW) {
+                    app.setStatus(ApplicationStatus.UNDER_REVIEW);
+                    app.setHrNotes("Auto-selected for review based on Top " + topN + " AI Score");
+                    applicationRepository.save(app);
+                    // Note: We typically DON'T send an email for UNDER_REVIEW as per your previous instruction
+                    // But if you want to notify them, we can. 
+                    // Your rule: "UNDER_REVIEW -> No Email". So we do nothing here email-wise.
+                }
+            } else {
+                // Others -> REJECTED
+                app.setStatus(ApplicationStatus.REJECTED);
+                app.setHrNotes("Auto-rejected: Did not make Top " + topN + " cut");
+                applicationRepository.save(app);
+                triggerStatusEmail(app, ApplicationStatus.REJECTED);
+            }
+            processedCount++;
+        }
+        
+        log.info("Bulk action complete: Top {} moved to UNDER_REVIEW, {} rejected.", Math.min(topN, eligibleApps.size()), Math.max(0, eligibleApps.size() - topN));
+    }
+
+    private void triggerStatusEmail(Application application, ApplicationStatus newStatus) {
         String candidateEmail = application.getCandidate().getEmail();
         String candidateName = application.getCandidate().getFullName();
         String jobTitle = application.getJob().getTitle();
@@ -145,7 +194,6 @@ public class HrActionService {
         } else if (newStatus == ApplicationStatus.HIRED) {
             emailService.sendHiredEmail(candidateEmail, candidateName, jobTitle);
         } else if (newStatus == ApplicationStatus.REJECTED) {
-            // Prepare DTO to avoid LazyInitializationException in Async thread
             AiEvaluation eval = application.getAiEvaluation();
             RejectionEmailDto emailDto = RejectionEmailDto.builder()
                     .candidateEmail(candidateEmail)

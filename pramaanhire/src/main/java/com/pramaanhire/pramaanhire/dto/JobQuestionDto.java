@@ -1,5 +1,6 @@
 package com.pramaanhire.pramaanhire.dto;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
@@ -12,6 +13,9 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class JobQuestionDto {
+    @JsonProperty("questionId")
+    private Long id;
+
     @NotBlank(message = "Question text is required")
     private String questionText;
 

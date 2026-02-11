@@ -5,7 +5,8 @@ import {
     HomeIcon,
     PlusCircleIcon,
     ArrowRightOnRectangleIcon,
-    UserCircleIcon
+    UserCircleIcon,
+    BriefcaseIcon
 } from '@heroicons/react/24/outline';
 
 const HrLayout = () => {
@@ -20,6 +21,7 @@ const HrLayout = () => {
 
     const navItems = [
         { name: 'Dashboard', path: '/hr/dashboard', icon: HomeIcon },
+        { name: 'My Jobs', path: '/hr/jobs', icon: BriefcaseIcon },
         { name: 'Post New Job', path: '/hr/create-job', icon: PlusCircleIcon },
     ];
 

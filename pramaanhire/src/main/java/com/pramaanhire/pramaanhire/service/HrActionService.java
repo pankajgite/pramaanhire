@@ -3,7 +3,9 @@ package com.pramaanhire.pramaanhire.service;
 import com.pramaanhire.pramaanhire.dto.AllowedActionsDto;
 import com.pramaanhire.pramaanhire.dto.HrApplicationDetailDto;
 import com.pramaanhire.pramaanhire.dto.HrApplicationSummaryDto;
+import com.pramaanhire.pramaanhire.dto.RejectionEmailDto;
 import com.pramaanhire.pramaanhire.dto.UpdateStatusRequest;
+import com.pramaanhire.pramaanhire.entity.AiEvaluation;
 import com.pramaanhire.pramaanhire.entity.Application;
 import com.pramaanhire.pramaanhire.entity.Job;
 import com.pramaanhire.pramaanhire.enums.ApplicationStatus;
@@ -27,6 +29,7 @@ public class HrActionService {
 
     private final JobRepository jobRepository;
     private final ApplicationRepository applicationRepository;
+    private final EmailService emailService;
 
     @Value("${file.base-url}")
     private String fileBaseUrl;
@@ -119,6 +122,22 @@ public class HrActionService {
         }
 
         applicationRepository.save(application);
+
+        // Trigger Email if Rejected
+        if (newStatus == ApplicationStatus.REJECTED) {
+            // Prepare DTO to avoid LazyInitializationException in Async thread
+            AiEvaluation eval = application.getAiEvaluation();
+            RejectionEmailDto emailDto = RejectionEmailDto.builder()
+                    .candidateEmail(application.getCandidate().getEmail())
+                    .candidateName(application.getCandidate().getFullName())
+                    .jobTitle(application.getJob().getTitle())
+                    .strengths(eval != null ? eval.getStrengths() : null)
+                    .weaknesses(eval != null ? eval.getWeaknesses() : null)
+                    .improvementTips(eval != null ? eval.getImprovementTips() : null)
+                    .build();
+            
+            emailService.sendRejectionEmail(emailDto);
+        }
     }
 
     @Transactional(readOnly = true)

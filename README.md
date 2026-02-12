@@ -6,6 +6,14 @@ PramaanHire is an AI-powered recruitment platform that transforms the traditiona
 
 ---
 
+## 🌐 Live Demo
+
+- **Frontend**: [https://pramaanhire.vercel.app](https://pramaanhire.vercel.app)
+- **Backend API**: [https://pramaanhire.onrender.com](https://pramaanhire.onrender.com)
+- **Swagger Documentation**: [https://pramaanhire.onrender.com/swagger-ui/index.html](https://pramaanhire.onrender.com/swagger-ui/index.html)
+
+---
+
 ## 🌟 Why PramaanHire?
 
 Traditional hiring is broken:
@@ -46,7 +54,7 @@ graph TD
     Client[React Frontend] -->|REST API| Controller[Spring Boot Controller]
     Controller -->|Business Logic| Service[Service Layer]
     Service -->|Data Access| Repo[JPA Repository]
-    Repo -->|Persist| DB[(MySQL Database)]
+    Repo -->|Persist| DB[(PostgreSQL Database)]
     
     Service -->|Async Event| AI_Service[AI Evaluation Service]
     AI_Service -->|Prompt| LLM[Groq / Llama-3]
@@ -106,7 +114,7 @@ sequenceDiagram
 - **Backend**: Java 17, Spring Boot 3.3, Spring Security (JWT)
 - **Frontend**: React, Vite, Tailwind CSS, Recharts
 - **AI Engine**: Spring AI + Groq (Llama-3.3-70b)
-- **Database**: MySQL 8.0
+- **Database**: PostgreSQL
 - **Tools**: Apache PDFBox (Resume Parsing), Apache POI (Excel), Docker
 
 ---
@@ -117,7 +125,7 @@ For detailed technical documentation, API endpoints, and setup instructions, ple
 
 ---
 
-### 🏃‍♂️ How to Run
+### 🏃‍♂️ How to Run Locally
 
 1.  **Backend**:
     *   Configure `application.properties` (DB, Mail, Groq API Key).

@@ -14,7 +14,11 @@ public class WebConfig {
             @Override
             public void addCorsMappings(CorsRegistry registry) {
                 registry.addMapping("/**")
-                        .allowedOrigins("http://localhost:5173") // Allow Frontend
+                        .allowedOrigins(
+                            "http://localhost:5173", // Local Dev
+                            "https://pramaanhire-git-main-dep-pankaj-gites-projects.vercel.app", // Vercel Deployment
+                            "https://pramaanhire.vercel.app" // Potential production alias
+                        )
                         .allowedMethods("GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH")
                         .allowedHeaders("*")
                         .allowCredentials(true);
